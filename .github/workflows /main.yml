@@ -1,23 +1,59 @@
-name: Build SaveTools
-on: [push, workflow_dispatch]
+name: Build RocketZoom
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: windows-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # O codigo usa assembly inline do MSVC (__asm / __declspec(naked)) e os enderecos dos jogos sao de
+      # 32 bits, entao precisa compilar com o cl.exe x86.
+      - name: Configurar MSVC (x86)
+        uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x86
-      - name: Compilar
+
+      - name: Compilar RocketZoom.asi
+        shell: cmd
+        run: |
+          mkdir build
+          cl /nologo /LD /O2 /MT /EHsc /W3 /GS- /D_CRT_SECURE_NO_WARNINGS /Fo:build\ /Fe:build\RocketZoom.asi RocketZoom.cpp /link /MACHINE:X86 /DLL
+          if errorlevel 1 exit /b 1
+
+      - name: Conferir que o .asi e de 32 bits
+        shell: cmd
+        run: |
+          dumpbin /headers build\RocketZoom.asi | findstr /C:"machine (x86)"
+          if errorlevel 1 (echo O .asi nao e x86 & exit /b 1)
+
+      - name: Montar o pacote
         shell: pwsh
         run: |
-          $src = Get-ChildItem -Recurse -Filter SaveTools.cpp | Select-Object -First 1
-          $ini = Get-ChildItem -Recurse -Filter SaveTools.ini | Select-Object -First 1
-          New-Item -ItemType Directory -Force -Path out | Out-Null
-          cl /nologo /LD /O2 /MT /EHsc /D_CRT_SECURE_NO_WARNINGS $src.FullName /Fe:out\SaveTools.asi /Fo:out\ /link shell32.lib user32.lib
-          Remove-Item out\*.obj, out\*.lib, out\*.exp -ErrorAction SilentlyContinue
-          Copy-Item $ini.FullName out\
-      - uses: actions/upload-artifact@v4
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build/RocketZoom.asi dist/
+          Copy-Item RocketZoom.ini dist/
+          Compress-Archive -Path dist/* -DestinationPath RocketZoom.zip -Force
+
+      - name: Enviar artefato
+        uses: actions/upload-artifact@v4
         with:
-          name: SaveTools
-          path: out/
+          name: RocketZoom
+          path: |
+            dist/RocketZoom.asi
+            dist/RocketZoom.ini
+
+      # Ao criar uma tag (ex.: v3.2), publica o zip em Releases.
+      - name: Publicar release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: RocketZoom.zip
