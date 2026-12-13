@@ -1,41 +1,49 @@
-// RocketZoom.asi v3.1 - GTA III 1.0 / GTA Vice City 1.0 / GTA San Andreas 1.0 US (a single .asi file)
+// RocketZoom.asi v3.2 - GTA III 1.0 / GTA Vice City 1.0 / GTA San Andreas 1.0 US (um unico .asi)
 //
-// When aiming with the rocket launcher, you can zoom in / zoom out using the SAME values as each game's sniper rifle
-// (FOV limits, zoom speed, and sensitivity reduction while zoomed in):
+// Ao mirar com o lanca-foguetes da para dar zoom in / zoom out, usando os MESMOS valores da sniper
+// de cada jogo (limites de FOV, velocidade do zoom e reducao da sensibilidade com o zoom):
 //
-//   GTA III  : GTA III sniper rifle values (FOV 70 -> 15, speed (255*dt+10000)*0.0001, sens = FOV*0.0125)
-//   Vice City: VC sniper rifle values (same formula, read from the VC executable itself)
-//   GTA SA   : SA sniper rifle values (minimum 15, same as v2)
+//   GTA III  : valores da sniper do III  (FOV 70 -> 15, velocidade (255*dt+10000)*0.0001, sens = FOV*0.0125)
+//   Vice City: valores da sniper do VC   (idem, lidos do proprio exe do VC)
+//   GTA SA   : valores da sniper do SA   (limite 15, igual a v2)
 //
-// GTA III has no camera. In Vice City, mode 46 (photo mission camera, minimum FOV 3)
-// is NOT used: the minimum comes from the sniper rifle (mode 7).
+// O GTA III nao tem camera fotografica. No Vice City o modo 46 (camera da missao de fotos, FOV minimo 3)
+// NAO e usado: o minimo vem da sniper (modo 7).
 //
-// ================= HOW IT WORKS (III and VC) =================
-//  - Camera mode 7 = sniper rifle, mode 8 = rocket launcher (same numbers in both games).
-//  - The rocket launcher's camera routine (III 0x461AF0, VC 0x47A20E) does this every frame:
-//        mov [cam+FOV], 70.0f      (III: FOV at +0xB0 | VC: FOV at +0xB4)
-//    and then uses this FOV as a multiplier for aiming sensitivity (FOV * 0.0125 * input), just like
-//    the sniper routine. The plugin replaces this 10-byte "mov" instruction with a "call" to a custom function that writes
-//    the zoom FOV. Since the game already uses the camera's FOV field for sensitivity, aiming becomes slower when zoomed in,
-//    JUST LIKE the sniper rifle, without changing anything else.
-//  - Input: the plugin calls the SAME CPad functions used by the sniper rifle for zoom in / zoom out
+// ================= COMO FUNCIONA (III e VC) =================
+//  - Modo de camera 7 = sniper, modo 8 = lanca-foguetes (mesmos numeros nos dois jogos).
+//  - A rotina da camera do lanca-foguetes (III 0x461AF0, VC 0x47A20E) faz todo frame
+//        mov [cam+FOV], 70.0f      (III: FOV em +0xB0 | VC: FOV em +0xB4)
+//    e depois usa esse FOV como multiplicador da velocidade da mira (FOV * 0.0125 * entrada), igual a
+//    rotina da sniper. O plugin troca esse "mov" de 10 bytes por um "call" para uma funcao propria que grava o
+//    FOV com zoom. Como o jogo ja usa o campo FOV da camera para a sensibilidade, a mira fica mais lenta com zoom
+//    IGUAL a sniper, sem alterar mais nada.
+//  - Entrada: o plugin chama as MESMAS funcoes de CPad que a sniper usa para zoom in / zoom out
 //    (III: 0x493E00 in / 0x493E70 out | VC: 0x4A9E90 in / 0x4A9E20 out | GetPad: III 0x492F60, VC 0x4AB060),
-//    so the buttons/wheel configured for sniper zoom also work with the rocket launcher.
-//  - Mouse wheel (same as the sniper rifle): each wheel step moves the zoom target by +-10 degrees, and the FOV moves toward it using the
-//    game's own smoothing function (III 0x456F40 / VC 0x4864E3, factor 0.5 / 0.25). This only works if sniper zoom
-//    is bound to the wheel in the controls, just like in the original game (checked via GetControllerKeyAssociatedWithAction).
-//  - Page Up / Page Down and buttons (held): continuous zoom, with FOV *= f or /= f each frame, f = ...
-//  - Speed: each frame, FOV *= f (zoom out) or FOV /= f (zoom in), f = (255*timestep + 10000) * 0.0001
-//    (constants read from each game's executable; timestep = CTimer::ms_fTimeStep).
-//  - Limits: minimum and maximum read from the executable (15.0 and 70.0), unless the .ini specifies different values.
-//  - Nothing is written if the game's bytes do not match the expected values (signature check).
+//    entao os botoes/roda configurados para o zoom da sniper tambem valem para o lanca-foguetes.
+//  - Roda do mouse (igual a sniper): cada giro move o alvo do zoom +-10 graus e o FOV caminha ate ele com a
+//    funcao de suavizacao do proprio jogo (III 0x456F40 / VC 0x4864E3, fator 0.5 / 0.25). So vale se o zoom da
+//    sniper estiver associado a roda nos controles, igual ao jogo (checado via GetControllerKeyAssociatedWithAction).
+//  - Page Up / Page Down e botoes (segurados): continuo, a cada frame FOV *= f ou /= f, f = ...
+//  - Velocidade: a cada frame FOV *= f (zoom out) ou FOV /= f (zoom in), f = (255*timestep + 10000) * 0.0001
+//    (constantes lidas do exe de cada jogo; timestep = CTimer::ms_fTimeStep).
+//  - Limites: minimo e maximo lidos do exe (15.0 e 70.0), a menos que o .ini peca outro valor.
+//  - Nada e gravado se os bytes do jogo nao forem os esperados (checagem de assinatura).
 //
-// ================= GTA SA (same as v2) =================
-//  Camera modes 8 (RPG) and 51 (Heat-Seeker); hook in CDraw::SetFOV (call at 0x52C976) multiplies the FOV by
-//  zoom/70; sensitivity: both "fld [esi+0xB4]" instructions in CCam::Process_Rocket (0x511D3E / 0x511DEC) read a
-//  plugin variable. Mouse wheel (CPad mouse Z 0xB73420) and RT/LT (CPad 0xB73458, +0x0E/+0x0A).
+// ================= GTA SA (igual a v2) =================
+//  Modos de camera 8 (RPG) e 51 (Heat-Seeker); hook em CDraw::SetFOV (call em 0x52C976) multiplica o FOV por
+//  zoom/70; sensibilidade: os dois "fld [esi+0xB4]" de CCam::Process_Rocket (0x511D3E / 0x511DEC) leem uma
+//  variavel do plugin. Roda do mouse (CPad mouse Z 0xB73420) e RT/LT (CPad 0xB73458, +0x0E/+0x0A).
 //
-// NONE OF THIS HAS BEEN COMPILED OR TESTED IN-GAME.
+// ================= ANALOGICO ESQUERDO (StickZoom=1 no .ini) =================
+//  O zoom passa a ser feito pelo analogico esquerdo do controle: PARA CIMA aproxima, PARA BAIXO afasta, com velocidade
+//  proporcional a inclinacao (apos a zona morta StickDeadzone). Le LeftStickY do CPad (+0x02, short: -128 cima .. +127 baixo).
+//    SA     : substitui o LT/RT (PadButtons e ignorado enquanto StickZoom=1).
+//    III/VC : o jogo nao separa teclado/roda/botoes (a mesma funcao do jogo responde a todos), entao o analogico e
+//             somado ao que ja funcionava; para usar so o analogico no controle, desassocie os botoes de zoom da sniper
+//             nos controles do jogo.
+//
+// NADA DISSO FOI COMPILADO NEM TESTADO DENTRO DO JOGO.
 #include <windows.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -51,21 +59,23 @@ static char    gIni[MAX_PATH];
 static bool    gLog = false;
 static Game    gGame = G_NONE;
 
-// ---- .ini options ----
-static float gMinFovCfg = 0.0f;    // 0 = use the game's sniper minimum
-static float gMaxFovCfg = 0.0f;    // 0 = use the game's sniper maximum
+// ---- opcoes do .ini ----
+static float gMinFovCfg = 0.0f;    // 0 = usa o minimo da sniper do jogo
+static float gMaxFovCfg = 0.0f;    // 0 = usa o maximo da sniper do jogo
 static float gSpeed     = 1.0f;
-static bool  gWheel     = true;    // SA only
-static bool  gPadKeys   = true;    // SA only
-static bool  gHeatSeek  = true;    // SA only
+static bool  gWheel     = true;    // so SA
+static bool  gPadKeys   = true;    // so SA
+static bool  gHeatSeek  = true;    // so SA
 static bool  gScaleSens = true;
+static bool  gStickZoom = false;   // analogico esquerdo: cima aproxima, baixo afasta
+static int   gStickDead = 30;      // zona morta do analogico (0..120)
 
 static float gMinFov = 15.0f;
 static float gMaxFov = 70.0f;
 static float gTarget = 70.0f;
 static float gCur    = 70.0f;
 static int   gLogCount = 0;
-static volatile float gAimFov = 70.0f;   // variable read by the patched sensitivity "fld" instructions
+static volatile float gAimFov = 70.0f;   // variavel lida pelos "fld" de sensibilidade quando patchados
 
 static void Log(const char* fmt, ...)
 {
@@ -82,7 +92,7 @@ static void Log(const char* fmt, ...)
     fclose(f);
 }
 
-// ---------- Safe reading (a game's addresses do not exist in the other games' executables) ----------
+// ---------- leitura segura (os enderecos de um jogo nao existem no exe dos outros) ----------
 static bool Readable(uintptr_t a, size_t n)
 {
     MEMORY_BASIC_INFORMATION mbi;
@@ -101,6 +111,19 @@ static bool BytesAre(uintptr_t a, const uint8_t* b, size_t n)
     return Readable(a, n) && memcmp((const void*)a, b, n) == 0;
 }
 static float ReadF(uintptr_t a) { return *(volatile float*)a; }
+
+// Analogico esquerdo -> intensidade do zoom: > 0 = aproximar (analogico para cima), < 0 = afastar, 0 = zona morta.
+// 'padBase' = inicio do CPad (NewState em +0; LeftStickY em +0x02: negativo = cima).
+static float StickZoomAxis(uintptr_t padBase)
+{
+    if (!gStickZoom || !padBase || !Readable(padBase + 2, 2)) return 0.0f;
+    int ly = *(volatile int16_t*)(padBase + 2);
+    int mag = ly < 0 ? -ly : ly;
+    if (mag > 127) mag = 127;
+    if (mag <= gStickDead) return 0.0f;
+    float k = (float)(mag - gStickDead) / (float)(127 - gStickDead);   // 0..1 depois da zona morta
+    return ly < 0 ? k : -k;
+}
 
 static bool WriteBytes(uintptr_t at, const uint8_t* b, size_t n)
 {
@@ -130,7 +153,7 @@ static void ClampLimits(float defMin, float defMax)
     gTarget = gCur = gMaxFov;
 }
 
-// Patch "fld DWORD PTR [reg+FOV]" (6 bytes) -> "fld DWORD PTR ds:[&gAimFov]" (6 bytes)
+// patch "fld DWORD PTR [reg+FOV]" (6 bytes) -> "fld DWORD PTR ds:[&gAimFov]" (6 bytes)
 static bool PatchSensToVar(uintptr_t at)
 {
     uint8_t b[6];
@@ -140,28 +163,28 @@ static bool PatchSensToVar(uintptr_t at)
 }
 
 // =====================================================================================================
-//                                      GTA III / VICE CITY
+//                                      GTA III  /  VICE CITY
 // =====================================================================================================
 struct OldGameInfo
 {
     const char* name;
-    uintptr_t siteForce70;            // mov [cam+FOV], 70.0f (10 bytes) in the rocket launcher's routine
+    uintptr_t siteForce70;            // mov [cam+FOV], 70.0f  (10 bytes) na rotina do lanca-foguetes
     uint8_t   forceBytes[10];
-    uintptr_t siteSens1, siteSens2;   // fld [cam+FOV] (6 bytes): rocket launcher aiming sensitivity
+    uintptr_t siteSens1, siteSens2;   // fld [cam+FOV] (6 bytes): sensibilidade da mira do lanca-foguetes
     uint8_t   sensBytes[6];
     uintptr_t fnGetPad;               // CPad* __cdecl GetPad(int)
-    uintptr_t fnZoomIn, fnZoomOut;    // bool CPad::xxx() (thiscall) - the same functions used by the sniper rifle
-    uint8_t   padSig[5];              // start of the zoom functions (signature)
+    uintptr_t fnZoomIn, fnZoomOut;    // bool CPad::xxx()  (thiscall) - as mesmas que a sniper usa
+    uint8_t   padSig[5];              // inicio das funcoes de zoom (assinatura)
     uintptr_t timeStep;               // CTimer::ms_fTimeStep
-    uintptr_t c255, c10000, c1e4;     // constants in the sniper zoom speed formula
-    uintptr_t minFov, maxFov;         // sniper FOV limits (15.0 and 70.0)
-    uint32_t  fovOffset;              // FOV offset in CCam
-    // --- Mouse wheel zoom step (same as the sniper rifle) ---
-    uintptr_t ctrlMgr;                // ControlsManager (this pointer for GetControllerKeyAssociatedWithAction)
-    uintptr_t fnKeyAssoc;             // int __thiscall GetControllerKeyAssociatedWithAction(int action) (returns 4)
-    uintptr_t wheelFlagA, wheelFlagB; // CPad bytes: mouse wheel up / down this frame
+    uintptr_t c255, c10000, c1e4;     // constantes da formula de velocidade do zoom da sniper
+    uintptr_t minFov, maxFov;         // limites da sniper (15.0 e 70.0)
+    uint32_t  fovOffset;              // offset de FOV em CCam
+    // --- passo de zoom da roda do mouse (igual a sniper) ---
+    uintptr_t ctrlMgr;                // ControlsManager (this de GetControllerKeyAssociatedWithAction)
+    uintptr_t fnKeyAssoc;             // int __thiscall GetControllerKeyAssociatedWithAction(int action)  (ret 4)
+    uintptr_t wheelFlagA, wheelFlagB; // bytes do CPad: mouse wheel (cima / baixo) neste frame
     uintptr_t fnSmooth;               // void __cdecl Smooth(float target, float* cur, float* vel, float, float, int)
-    uintptr_t cStep, cHalf, cQuarter; // 10.0 (step), 0.5 (threshold), 0.25 (smoothing factor)
+    uintptr_t cStep, cHalf, cQuarter; // 10.0 (passo), 0.5 (limiar), 0.25 (suavizacao)
 };
 
 static const OldGameInfo INFO_III = {
@@ -199,7 +222,7 @@ typedef void  (__cdecl *Smooth_t)(float, float*, float*, float, float, int);
 
 static LARGE_INTEGER gQpcFreq;
 static double        gLastMs = -1e9;
-static float         gVel = 0.0f;       // FOV "velocity" used by the game's smoothing function (field +0xB4/+0xB8 in the sniper CCam)
+static float         gVel = 0.0f;       // "velocidade" do FOV usada pela suavizacao do jogo (campo +0xB4/+0xB8 da CCam na sniper)
 
 static double NowMs()
 {
@@ -207,10 +230,10 @@ static double NowMs()
     return (double)c.QuadPart * 1000.0 / (double)gQpcFreq.QuadPart;
 }
 
-// Reproduces the zoom block from the sniper routine (III 0x462420 / VC 0x479410):
-//  1) Mouse wheel (if zoom is bound to the wheel and it is rotated this frame): step of +-10 degrees
-//     (target = FOV -/+ 10), and the FOV moves toward the target using the game's own smoothing function;
-//  2) PageUp/PageDown / buttons (held): FOV *= f or /= f each frame; the target becomes the current FOV.
+// Reproduz o bloco de zoom da rotina da sniper (III 0x462420 / VC 0x479410):
+//  1) roda do mouse (se o zoom estiver associado a roda e houver giro neste frame): passo de +-10 graus
+//     (alvo = FOV -/+ 10) e o FOV caminha ate o alvo com a funcao de suavizacao do proprio jogo;
+//  2) PageUp/PageDown / botoes (segurados): FOV *= f ou /= f a cada frame; o alvo vira o FOV atual.
 static void OldZoomStep(const OldGameInfo* g)
 {
     void* pad = ((GetPad_t)g->fnGetPad)(0);
@@ -227,10 +250,21 @@ static void OldZoomStep(const OldGameInfo* g)
 
     bool zout = ((PadFn_t)g->fnZoomOut)(pad);
     bool zin  = zout ? false : ((PadFn_t)g->fnZoomIn)(pad);
-    if ((zout || zin) && !step)
+    const float stick = StickZoomAxis((uintptr_t)pad);
+    if (stick != 0.0f && !step)
+    {
+        // analogico esquerdo: mesma formula do zoom continuo, com a intensidade proporcional a inclinacao
+        const float ts = ReadF(g->timeStep);
+        float f = (ReadF(g->c255) * ts + ReadF(g->c10000)) * ReadF(g->c1e4);
+        f = 1.0f + (f - 1.0f) * gSpeed * (stick > 0.0f ? stick : -stick);
+        if (stick > 0.0f) gCur /= f; else gCur *= f;       // cima = aproxima
+        gVel = 0.0f;
+        gTarget = gCur;
+    }
+    else if ((zout || zin) && !step)
     {
         const float ts = ReadF(g->timeStep);
-        float f = (ReadF(g->c255) * ts + ReadF(g->c10000)) * ReadF(g->c1e4);   // sniper zoom formula
+        float f = (ReadF(g->c255) * ts + ReadF(g->c10000)) * ReadF(g->c1e4);   // formula da sniper
         f = 1.0f + (f - 1.0f) * gSpeed;
         if (zout) gCur *= f; else gCur /= f;
         gVel = 0.0f;
@@ -249,20 +283,20 @@ static void OldZoomStep(const OldGameInfo* g)
     if (gCur < gMinFov) gCur = gMinFov;
 }
 
-// Called by the game instead of "mov [cam+FOV], 70.0f" in the rocket launcher's routine (only runs while aiming with the RPG)
+// Chamada pelo jogo no lugar de "mov [cam+FOV], 70.0f" da rotina do lanca-foguetes (so roda mirando com o RPG)
 static void __cdecl OldRocketHook(void* cam)
 {
     const OldGameInfo* g = gOld;
     double now = NowMs();
     double dt  = now - gLastMs;
-    if (dt > 250.0)                     // stopped aiming for a while (or game paused): every new aim starts without zoom
+    if (dt > 250.0)                     // ficou um tempo sem mirar (ou jogo pausado): cada mira comeca sem zoom
     { gTarget = gCur = gMaxFov; gVel = 0.0f; }
-    if (dt > 2.0 || dt < 0.0)           // update only once per frame
+    if (dt > 2.0 || dt < 0.0)           // so atualiza uma vez por frame
     {
         gLastMs = now;
         OldZoomStep(g);
         if (gLogCount < 6 && fabsf(gCur - gMaxFov) > 0.5f)
-        { ++gLogCount; Log("Rocket launcher zoom: FOV %.2f target %.2f (min %.1f max %.1f)", gCur, gTarget, gMinFov, gMaxFov); }
+        { ++gLogCount; Log("Zoom no lanca-foguetes: FOV %.2f alvo %.2f (min %.1f max %.1f)", gCur, gTarget, gMinFov, gMaxFov); }
     }
     *(float*)((uint8_t*)cam + g->fovOffset) = gCur;
 }
@@ -274,7 +308,7 @@ __declspec(naked) static void OldRocketStub()
         push eax
         push ecx
         push edx
-        push ebp            // ebp = CCam* (the game routine uses ebp as "this")
+        push ebp            // ebp = CCam* (a rotina do jogo usa ebp como "this")
         call OldRocketHook
         add  esp, 4
         pop  edx
@@ -315,7 +349,7 @@ static bool InstallOld(const OldGameInfo& g)
 {
     gOld = &g;
     QueryPerformanceFrequency(&gQpcFreq);
-    ClampLimits(ReadF(g.minFov), ReadF(g.maxFov));      // game's sniper minimum/maximum
+    ClampLimits(ReadF(g.minFov), ReadF(g.maxFov));      // min/max da sniper do jogo
 
     uint8_t patch[10];
     patch[0] = 0xE8;
@@ -323,18 +357,18 @@ static bool InstallOld(const OldGameInfo& g)
     memset(patch + 5, 0x90, 5);
     bool ok = WriteBytes(g.siteForce70, patch, sizeof patch);
 
-    // ScaleSensitivity = 0: aiming does not become slower when zoomed in (reads a fixed FOV of 70 for the sensitivity calculation)
+    // ScaleSensitivity = 0: a mira nao fica mais lenta com zoom (le um FOV fixo de 70 na conta da sensibilidade)
     if (ok && !gScaleSens)
     {
         gAimFov = 70.0f;
         bool a = PatchSensToVar(g.siteSens1), b = PatchSensToVar(g.siteSens2);
-        if (!a || !b) Log("Fixed sensitivity: failed to write (%d,%d)", (int)a, (int)b);
+        if (!a || !b) Log("Sensibilidade fixa: falha ao gravar (%d,%d)", (int)a, (int)b);
     }
     return ok;
 }
 
 // =====================================================================================================
-//                                              GTA SA 1.0 US (same as v2)
+//                                              GTA SA 1.0 US  (igual a v2)
 // =====================================================================================================
 static const uintptr_t SA_VERSION_ADDR = 0x82457C;
 static const uint32_t  SA_VERSION_OK   = 0x94BF;
@@ -380,7 +414,18 @@ static void SA_UpdateZoom()
             tgt = (z > 0.0f) ? tgt / f : tgt * f;
         }
     }
-    if (gPadKeys)
+    if (gStickZoom)
+    {
+        // analogico esquerdo: cima aproxima, baixo afasta (substitui o LT/RT)
+        const float stick = StickZoomAxis(SA_PAD0);
+        if (stick != 0.0f)
+        {
+            float f = (ts * 255.0f + 10000.0f) * 0.0001f;
+            f = 1.0f + (f - 1.0f) * gSpeed * (stick > 0.0f ? stick : -stick);
+            if (stick > 0.0f) tgt /= f; else tgt *= f;
+        }
+    }
+    else if (gPadKeys)
     {
         volatile short* pad = (volatile short*)SA_PAD0;
         bool zin  = pad[0x0E / 2] > 30;
@@ -404,7 +449,7 @@ static void __cdecl SA_HookSetFOV(float fov)
         if (frame != gLastFrame) { gLastFrame = frame; SA_UpdateZoom(); }
         float out = fov * (gCur / 70.0f);
         if (gLogCount < 6 && fabsf(gCur - 70.0f) > 0.5f)
-        { ++gLogCount; Log("Rocket launcher zoom: mode=%d, FOV %.1f -> %.1f", mode, fov, out); }
+        { ++gLogCount; Log("Zoom no lanca-foguetes: modo=%d, FOV %.1f -> %.1f", mode, fov, out); }
         fov = out;
         gAimFov = gScaleSens ? gCur : 70.0f;
     }
@@ -441,7 +486,7 @@ static bool InstallSA()
     ClampLimits(15.0f, 70.0f);
     if (CallTarget(SA_SITE_SETFOV) != SA_FN_SETFOV)
     {
-        Log("SA: call at 0x%08X does not point to CDraw::SetFOV (target=0x%08X). Mod disabled.",
+        Log("SA: chamada em 0x%08X nao aponta para CDraw::SetFOV (alvo=0x%08X). Mod desativado.",
             (unsigned)SA_SITE_SETFOV, (unsigned)CallTarget(SA_SITE_SETFOV));
         return false;
     }
@@ -451,11 +496,11 @@ static bool InstallSA()
     {
         s1 = SA_PatchSens(SA_SITE_SENS_PAD);
         s2 = SA_PatchSens(SA_SITE_SENS_MOUSE);
-        if (!s1 || !s2) Log("SA sensitivity: unexpected bytes (analog=%d, mouse=%d).", (int)s1, (int)s2);
+        if (!s1 || !s2) Log("SA sensibilidade: bytes inesperados (analogico=%d, mouse=%d).", (int)s1, (int)s2);
     }
-    Log("SA: wheel=%d buttons=%d heatseeker=%d. Patch: %s. Sensitivity: %s",
-        (int)gWheel, (int)gPadKeys, (int)gHeatSeek, ok ? "OK" : "FAILED",
-        gScaleSens ? ((s1 && s2) ? "OK" : "PARTIAL/FAILED") : "disabled");
+    Log("SA: roda=%d botoes=%d analogico=%d heatseeker=%d. Patch: %s. Sensibilidade: %s",
+        (int)gWheel, (int)(gPadKeys && !gStickZoom), (int)gStickZoom, (int)gHeatSeek, ok ? "OK" : "FALHOU",
+        gScaleSens ? ((s1 && s2) ? "OK" : "PARCIAL/FALHOU") : "desligada");
     return ok;
 }
 
@@ -471,7 +516,7 @@ BOOL APIENTRY DllMain(HMODULE hm, DWORD reason, LPVOID)
     if (dot) strcpy(dot, ".ini"); else strcat(gIni, ".ini");
 
     gLog = GetPrivateProfileIntA("RocketZoom", "Log", 0, gIni) != 0;
-    if (!GetPrivateProfileIntA("RocketZoom", "Enable", 1, gIni)) { Log("Disabled in .ini"); return TRUE; }
+    if (!GetPrivateProfileIntA("RocketZoom", "Enable", 1, gIni)) { Log("Desativado no .ini"); return TRUE; }
 
     gMinFovCfg = ReadIniFloat("MinFov", 0.0f);
     gMaxFovCfg = ReadIniFloat("MaxFov", 0.0f);
@@ -482,15 +527,19 @@ BOOL APIENTRY DllMain(HMODULE hm, DWORD reason, LPVOID)
     gPadKeys   = GetPrivateProfileIntA("RocketZoom", "PadButtons", 1, gIni) != 0;
     gHeatSeek  = GetPrivateProfileIntA("RocketZoom", "HeatSeeker", 1, gIni) != 0;
     gScaleSens = GetPrivateProfileIntA("RocketZoom", "ScaleSensitivity", 1, gIni) != 0;
+    gStickZoom = GetPrivateProfileIntA("RocketZoom", "StickZoom", 0, gIni) != 0;
+    gStickDead = GetPrivateProfileIntA("RocketZoom", "StickDeadzone", 30, gIni);
+    if (gStickDead < 0) gStickDead = 0;
+    if (gStickDead > 120) gStickDead = 120;
 
-    // Identify the game using byte signatures (safe reading: a game's addresses do not exist in the other games' executables)
+    // Identifica o jogo por assinaturas de bytes (leitura segura: enderecos de um jogo nao existem nos outros)
     if (MatchOld(INFO_III))      gGame = G_III;
     else if (MatchOld(INFO_VC))  gGame = G_VC;
     else if (Readable(SA_VERSION_ADDR, 4) && *(uint32_t*)SA_VERSION_ADDR == SA_VERSION_OK) gGame = G_SA;
 
     if (gGame == G_NONE)
     {
-        Log("Game/version not recognized (supported: GTA III 1.0, Vice City 1.0, SA 1.0 US). Mod disabled.");
+        Log("Jogo/versao nao reconhecidos (suportado: GTA III 1.0, Vice City 1.0, SA 1.0 US). Mod desativado.");
         return TRUE;
     }
 
@@ -499,8 +548,8 @@ BOOL APIENTRY DllMain(HMODULE hm, DWORD reason, LPVOID)
     else if (gGame == G_VC)  ok = InstallOld(INFO_VC);
     else                     ok = InstallSA();
 
-    Log("RocketZoom v3.1 - %s: patch %s. FOV %.2f..%.2f, speed %.2f, zoom sensitivity %s",
-        gGame == G_SA ? "GTA SA 1.0 US" : gOld->name, ok ? "OK" : "FAILED", gMinFov, gMaxFov, gSpeed,
-        gScaleSens ? "enabled" : "disabled");
+    Log("RocketZoom v3.2 - %s: patch %s. FOV %.2f..%.2f, velocidade %.2f, sensibilidade com zoom %s, analogico esquerdo %s (zona morta %d)",
+        gGame == G_SA ? "GTA SA 1.0 US" : gOld->name, ok ? "OK" : "FALHOU", gMinFov, gMaxFov, gSpeed,
+        gScaleSens ? "ligada" : "desligada", gStickZoom ? "ligado" : "desligado", gStickDead);
     return TRUE;
 }
